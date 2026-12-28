@@ -297,7 +297,7 @@ async function find({name,city,cities,kind},signal){
  const matches=rows.filter(r=>FOODY.test(r?.type)&&r.name).map(r=>{
   const a=r.address||{},t=a.city||a.town||a.village||a.municipality||'',known=[...cities,'Ottawa','Toronto','Montreal','Vancouver'].find(c=>plain(c)===plain(t));
   const tag=String(r.extratags?.cuisine||'').replace(/_/g,' ').split(';').map(x=>x.trim()).filter(Boolean);
-  const cuisine=tag.map(kind).find(Boolean)||(tag[0]?tag[0][0].toUpperCase()+tag[0].slice(1):/^(restaurant|fast_food|food_court)$/.test(r.type)?'':kind(r.type.replace(/_/g,' ')));
+  const cuisine=tag.map(x=>kind(x==='kebab'?'shawarma':x)).find(Boolean)||(tag[0]?tag[0][0].toUpperCase()+tag[0].slice(1):/^(restaurant|fast_food|food_court)$/.test(r.type)?'':kind(r.type.replace(/_/g,' ')));
   return{name:r.name,city:known||t,address:[a.house_number,a.road].filter(Boolean).join(' '),cuisine,price:'',occasion:'',closed:false,url:/^(node|way|relation)$/.test(r.osm_type)?`https://www.openstreetmap.org/${r.osm_type}/${Number(r.osm_id)}`:''}});
  return{matches}}
 
@@ -439,7 +439,7 @@ async function find(){
  const name=$('i-name').value.trim(),city=$('i-city').value.trim();if(!name){say('Type a name first.');$('i-name').focus();return}
  const c=ctl=new AbortController();hits=[];$('hits').innerHTML='';$('find').textContent='Stop searching';say('Searching OpenStreetMap.');
  try{const d=await ask({name,city,cities:uniq('city'),kind:t=>FOOD.find(f=>f[1].test(t))?.[0]||''},c.signal);if(ctl!==c)return;ctl=null;$('find').textContent='Search again';
-  hits=(Array.isArray(d?.matches)?d.matches:[]).slice(0,3).map(m=>({name:clean(m,'name',120),city:clean(m,'city',60),address:clean(m,'address',200),cuisine:clean(m,'cuisine',60),price:PRICE.includes(m?.price)?m.price:'',occasion:OCC.includes(m?.occasion)?m.occasion:'',closed:m?.closed===true,url:/^https:\/\//.test(m?.url)?m.url:''})).filter(m=>m.name);
+  hits=(Array.isArray(d?.matches)?d.matches:[]).slice(0,6).map(m=>({name:clean(m,'name',120),city:clean(m,'city',60),address:clean(m,'address',200),cuisine:clean(m,'cuisine',60),price:PRICE.includes(m?.price)?m.price:'',occasion:OCC.includes(m?.occasion)?m.occasion:'',closed:m?.closed===true,url:/^https:\/\//.test(m?.url)?m.url:''})).filter(m=>m.name);
   say(hits.length?'Is it one of these?':'No match found. Check the spelling, add the city, or fill it in yourself.');if(!hits.length){$('hits').innerHTML=`<a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent((name+' '+city).trim())}" target="_blank" rel="noopener">Look on Google Maps</a>`;return}
   $('hits').innerHTML=hits.map((m,i)=>{const dup=places.find(p=>p.id!==cur&&p.name.toLowerCase()===m.name.toLowerCase()&&p.city.toLowerCase()===m.city.toLowerCase());
    return`<div class="hit"><b>${esc(m.name)}</b><span>${[m.cuisine,m.address||m.city].filter(Boolean).map(esc).join(' · ')}</span>${m.closed?'<span><strong>Listed as permanently closed</strong></span>':''}${dup?'<span><strong>Already on your list</strong></span>':''}<div>${priceTag(m)}</div><div class="act"><button type="button" data-hit="${i}">Use this one</button><a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(m.name+' '+(m.address||m.city))}" target="_blank" rel="noopener">Google Maps</a>${m.url?`<a href="${esc(m.url)}" target="_blank" rel="noopener">Source</a>`:''}</div></div>`}).join('')}
