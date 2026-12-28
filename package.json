@@ -1,0 +1,1 @@
+{"name":"restaurant-list","private":true,"type":"module","scripts":{"serve":"node tests/serve.js","shots":"node tests/shots.js","icons":"node tests/icons.js","test":"playwright test","test:quick":"playwright test --project=iphone"},"devDependencies":{"@playwright/test":"1.63.0","axe-core":"4.10.3"}}
