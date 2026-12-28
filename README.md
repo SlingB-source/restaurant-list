@@ -15,7 +15,7 @@ A restaurant tracker that installs on a phone from the browser. Everything is in
 ## Checks
 | Step | Done by | When |
 |---|---|---|
-| 46 automated tests on 3 phone profiles | GitHub Actions, no model | Every change. Nothing is published if one fails |
+| 53 automated tests on 3 phone profiles | GitHub Actions, no model | Every change. Nothing is published if one fails |
 | Run tests, sort out failures | `test-runner`, Haiku | After a change |
 | Look at every screen, light and dark | `screen-checker`, Haiku | After a change to the look |
 | Use the app and try to break it | `app-user`, Sonnet | Before showing a version |

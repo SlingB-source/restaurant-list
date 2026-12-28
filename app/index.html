@@ -147,6 +147,7 @@ footer{padding-top:18px;color:var(--soft);font-size:14px}
 
 <style>
 dialog{border:0;border-radius:22px;padding:0;width:min(520px,calc(100% - 24px));max-height:calc(100dvh - 32px);background:var(--bg);color:var(--ink);overflow:auto}
+dialog h2,dialog p,.meta,.vs,.hit,#toast span,#chips button{overflow-wrap:anywhere}#chips button{max-width:140px}
 dialog::backdrop{background:rgba(40,8,4,.6)}
 dialog>*{padding:20px}
 dialog h2{margin:0;font-size:26px}
@@ -366,12 +367,14 @@ const get=id=>places.find(p=>p.id===id),mine=()=>ranks[me]||Object.values(ranks)
 const been=()=>places.filter(p=>p.status==='visited');
 const orderOf=g=>(mine().order||[]).filter((id,i,a)=>{const p=get(id);if(a.indexOf(id)!==i||p?.status!=='visited')return false;const k=grp(p);return(!g||g===k)&&(mine().rankedIn?.[id]||k)===k});
 const opts=(a,first)=>`<option value="">${esc(first)}</option>`+a.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');
-const uniq=k=>[...new Map(places.map(p=>(p[k]||'').trim()).filter(Boolean).map(x=>[x.toLowerCase(),x])).values()].sort((a,b)=>a.localeCompare(b));
+// Spelling differences in capitals and accents never split a city or cuisine in two.
+const fold=s=>(s||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),same=(a,b)=>fold(a)===fold(b);
+const uniq=k=>[...new Map(places.map(p=>(p[k]||'').trim()).filter(Boolean).map(x=>[fold(x),x])).values()].sort((a,b)=>a.localeCompare(b));
 
 // The ranking is one stored list, read one kind of place at a time.
 const unranked=()=>{const o=orderOf(),s=mine().scores||{};return been().filter(p=>!o.includes(p.id)).sort((a,b)=>GK.indexOf(grp(a))-GK.indexOf(grp(b))||(s[b.id]||0)-(s[a.id]||0)||a.name.localeCompare(b.name))};
 
-function match(p){const q=flt.q.trim().toLowerCase();return(!q||[p.name,p.city,p.cuisine,p.notes,p.address].join(' ').toLowerCase().includes(q))&&(!flt.city||p.city===flt.city)&&(!flt.cuisine||p.cuisine===flt.cuisine)&&occOk(p,flt.occ)&&(!flt.price||flt.price.includes((p.price||'').length||'x'))}
+function match(p){const q=fold(flt.q);return(!q||fold([p.name,p.city,p.cuisine,p.notes,p.address].join(' ')).includes(q))&&(!flt.city||same(p.city,flt.city))&&(!flt.cuisine||same(p.cuisine,flt.cuisine))&&occOk(p,flt.occ)&&(!flt.price||flt.price.includes((p.price||'').length||'x'))}
 const occOk=(p,o)=>!o||(p.occasion||'').split('/').some(x=>o.split('/').includes(x));
 const priceTag=(p,q)=>p.price?`<span class="pr" role="img" aria-label="Price ${p.price.length} out of 4">${esc(p.price)}<i>${'$'.repeat(Math.max(0,4-p.price.length))}</i></span>`:q?'':'<span class="pr na">No price yet</span>';
 const meta=p=>[p.cuisine,p.city,p.occasion].filter(Boolean).map(esc).join(' · ');
@@ -387,9 +390,10 @@ const filtered=()=>Object.values(flt).some(Boolean);
 function render(){
  const f=document.activeElement?.id,ag=places.filter(love);
  for(const[k,n]of[['want',places.length-been().length],['been',been().length],['again',ag.length]]){const b=$('t-'+k);b.setAttribute('aria-selected',tab===k);b.querySelector('span').textContent=gotP?n:''}
+ if(gotP)for(const k of['city','cuisine'])if(flt[k])flt[k]=uniq(k).find(x=>same(x,flt[k]))||'';
  for(const k of['city','occ']){const h=opts(k==='occ'?OCC.filter(x=>!x.includes('/')):uniq(k),F[k]);if($('f-'+k)._h!==h){$('f-'+k).innerHTML=h;$('f-'+k)._h=h}$('f-'+k).value=flt[k]}
  $('cities').innerHTML=[...new Set(['Ottawa','Toronto','Montreal','Vancouver',...uniq('city')])].map(x=>`<option value="${esc(x)}">`).join('');
- {const inTab=places.filter(p=>tab==='want'?p.status!=='visited':tab==='been'?p.status==='visited':love(p)).map(p=>p.cuisine),h=uniq('cuisine').filter(c=>c===flt.cuisine||inTab.includes(c)).map((c,i)=>`<button id="c${i}" data-cuisine="${esc(c)}" aria-pressed="${c===flt.cuisine}">${icon(c)}${esc(c)}</button>`).join('');if($('chips')._h!==h){$('chips').innerHTML=h;$('chips')._h=h}}
+ {const inTab=places.filter(p=>tab==='want'?p.status!=='visited':tab==='been'?p.status==='visited':love(p)).map(p=>p.cuisine),h=uniq('cuisine').filter(c=>c===flt.cuisine||inTab.some(x=>same(x,c))).map((c,i)=>`<button id="c${i}" data-cuisine="${esc(c)}" aria-pressed="${c===flt.cuisine}">${icon(c)}${esc(c)}</button>`).join('');if($('chips')._h!==h){$('chips').innerHTML=h;$('chips')._h=h}}
  for(const b of $('prices').children)b.setAttribute('aria-pressed',flt.price.includes(b.dataset.price));$('clear').hidden=!filtered();
  $('cuisines').innerHTML=[...new Set([...uniq('cuisine'),...FOOD.map(f=>f[0])])].sort((a,b)=>a.localeCompare(b)).map(x=>`<option value="${esc(x)}">`).join('');
  $('sub').textContent=dead?'Not connected':gotP?`${places.length} places, ${been().length} visited`:'Setting the table…';
@@ -449,25 +453,27 @@ function openForm(id){resetLook();cur=id;const p=get(id)||{status:tab==='want'?'
  $('fh').textContent=id?'Edit place':'Add a place';$('i-name').value=p.name||'';$('i-'+(p.status==='visited'?'been':'want')).checked=true;
  $('i-city').value=p.city||'';$('i-cuisine').value=p.cuisine||'';$('i-occ').value=p.occasion||'';$('i-price').value=p.price||'';$('i-notes').value=p.notes||'';$('i-address').value=p.address||'';$('i-date').value=p.visitedOn||'';
  cic();igr(p.group||'');$('fmore').hidden=!id;$('rerank').hidden=!orderOf().includes(id);err($('form'));$('form').showModal()}
-$('ff').onsubmit=async e=>{e.preventDefault();const v=i=>$('i-'+i).value.trim(),name=v('name'),city=v('city'),id=cur,old=get(id);
- if(!name||!city)return err($('form'),'Add a name and a city.');
- const dup=places.find(p=>p.id!==id&&p.name.trim().toLowerCase()===name.toLowerCase()&&p.city.toLowerCase()===city.toLowerCase());
- if(dup)return err($('form'),`${dup.name} is already on the list under ${dup.status==='visited'?'Ranked':'To try'}.`);
- const st=$('i-been').checked?'visited':'want',d={...(old?bare(old):{createdAt:Date.now(),addedBy:me}),name,city,cuisine:v('cuisine'),occasion:$('i-occ').value,price:$('i-price').value,group:$('i-group').value,notes:v('notes'),address:v('address'),visitedOn:$('i-date').value,status:st};
+const saveForm=async()=>{const v=i=>$('i-'+i).value.trim(),known=(k,x)=>uniq(k).find(y=>same(x,y))||x,name=v('name'),city=known('city',v('city')),id=cur,old=get(id);
+ if(!name||!city){err($('form'),'Add a name and a city.');return null}
+ const dup=places.find(p=>p.id!==id&&same(p.name,name)&&same(p.city,city));
+ if(dup){err($('form'),`${dup.name} is already on the list under ${dup.status==='visited'?'Ranked':'To try'}.`);return null}
+ const st=$('i-been').checked?'visited':'want',d={...(old?bare(old):{createdAt:Date.now(),addedBy:me}),name,city,cuisine:known('cuisine',v('cuisine')),occasion:$('i-occ').value,price:$('i-price').value,group:$('i-group').value,notes:v('notes'),address:v('address'),visitedOn:$('i-date').value,status:st};
  const nid=id||db.collection('restaurants').doc().id;
- if(await submit($('form'),()=>setPlace(nid,d))){$('form').close();if(old)toast('Saved',()=>setPlace(nid,bare(old)));else{go(st==='want'?'want':'been');toast(name+' added',()=>db.doc('restaurants/'+nid).delete())}}};
+ return await submit($('form'),()=>setPlace(nid,d))?{nid,old,st,name}:null};
+$('ff').onsubmit=async e=>{e.preventDefault();const r=await saveForm();if(r){const{nid,old,st,name}=r;$('form').close();if(old)toast('Saved',()=>setPlace(nid,bare(old)));else{go(st==='want'?'want':'been');toast(name+' added',()=>db.doc('restaurants/'+nid).delete())}}};
 $('del').onclick=async()=>{const p=get(cur);if(!p)return;err($('form'));try{await save(()=>db.doc('restaurants/'+p.id).delete());$('form').close();toast(p.name+' deleted',()=>setPlace(p.id,bare(p)))}catch(e){err($('form'),why(e))}};
-$('rerank').onclick=async()=>{const id=cur,o=(mine().order||[]).filter(x=>x!==id);try{await saveMine({order:o,scores:{[id]:null}});$('form').close();startDuel(id,o)}catch(e){err($('form'),why(e))}};
+$('rerank').onclick=async()=>{const r=await saveForm();if(!r)return;const id=r.nid;if(r.st!=='visited'){$('form').close();return}const o=(mine().order||[]).filter(x=>x!==id);try{await saveMine({order:o,scores:{[id]:null}});$('form').close();startDuel(id,o)}catch(e){err($('form'),why(e))}};
 
 function openWent(id){const p=get(id);if(!p)return;cur=id;$('wh').textContent=`How was ${p.name}?`;for(const k in AG)$('w-'+k).checked=mine().again?.[id]===k;$('w-date').value=today();$('w-price').value=p.price||'';$('w-notes').value=p.notes||'';wgr(p.group||'');err($('went'));$('went').showModal()}
-$('wf').onsubmit=async e=>{e.preventDefault();const id=cur,p=get(id);if(!p)return;
+$('wf').onsubmit=async e=>{e.preventDefault();const id=cur,p=get(id);if(!p)return;const was=mine().again?.[id]??null,back=async()=>{await setPlace(id,bare(p));if(me)await saveMine({again:{[id]:was}})};
  const ok=await submit($('went'),async()=>{await setPlace(id,{...bare(p),status:'visited',visitedOn:$('w-date').value,price:$('w-price').value,group:$('w-group').value,notes:$('w-notes').value.trim()});const a=Object.keys(AG).find(k=>$('w-'+k).checked);if(a&&me)await saveMine({again:{[id]:a}})});
- if(ok){$('went').close();go('been');if(me)startDuel(id);toast(p.name+' moved to Ranked',()=>setPlace(id,bare(p)))}};
+ if(ok){$('went').close();go('been');if(me)startDuel(id);wentBack=back;toast(p.name+' moved to Ranked',back)}};
 
+let wentBack=null;
 // Head to head: binary insertion. Scores from the old sheet answer a pair on their own when they differ.
 function startDuel(first,base){const q=unranked().map(p=>p.id);if(first){const i=q.indexOf(first);if(i>=0)q.splice(i,1);q.unshift(first)}
  duel={q,all:base||[...(mine().order||[])],rin:{...(mine().rankedIn||{})},scores:{...(mine().scores||{})},hist:[]};if(base)delete duel.scores[first];if(first)duel.q=[first];next()}
-function next(){const d=duel;d.id=d.q[0];d.hist=[];if(d.id&&!get(d.id)){d.q.shift();return next()}if(!d.id){$('duel').close();duel=null;render();return toast('Ranking up to date')}d.g=grp(get(d.id));d.order=d.all.filter((x,i,a)=>{const p=get(x);return x!==d.id&&a.indexOf(x)===i&&p?.status==='visited'&&grp(p)===d.g&&(d.rin[x]||d.g)===d.g});d.lo=0;d.hi=d.order.length;step()}
+function next(){const d=duel;d.id=d.q[0];d.hist=[];if(d.id&&!get(d.id)){d.q.shift();return next()}if(!d.id){$('duel').close();duel=null;render();const b=wentBack;wentBack=null;return toast('Ranking up to date',b)}d.g=grp(get(d.id));d.order=d.all.filter((x,i,a)=>{const p=get(x);return x!==d.id&&a.indexOf(x)===i&&p?.status==='visited'&&grp(p)===d.g&&(d.rin[x]||d.g)===d.g});d.lo=0;d.hi=d.order.length;step()}
 async function step(){const d=duel,s=d.scores;
  while(d.lo<d.hi){d.mid=(d.lo+d.hi)>>1;const a=s[d.id],b=s[d.order[d.mid]];if(a!=null&&b!=null&&a!==b)a>b?d.hi=d.mid:d.lo=d.mid+1;else break}
  if(d.lo>=d.hi)return place(d.lo);
@@ -479,15 +485,15 @@ const busy=b=>['da','db','dtie'].forEach(i=>$(i).disabled=b);
 const choose=w=>{const d=duel;if(!d)return;if(w==='tie')return place(d.mid+1);d.hist.push([d.lo,d.hi]);w==='a'?d.hi=d.mid:d.lo=d.mid+1;step()};
 $('da').onclick=()=>choose('a');$('db').onclick=()=>choose('b');$('dtie').onclick=()=>choose('tie');
 $('dback').onclick=()=>{const h=duel?.hist.pop();if(h){[duel.lo,duel.hi]=h;step()}};
-$('duel').onclose=()=>{duel=null;render()};
+$('duel').onclose=()=>{duel=wentBack=null;render()};
 
 // Pick for us
 let spin;
-const pool=()=>places.filter(p=>($('p-new').checked?p.status!=='visited':love(p))&&(!$('p-city').value||p.city===$('p-city').value)&&occOk(p,$('p-occ').value));
+const pool=()=>places.filter(p=>($('p-new').checked?p.status!=='visited':love(p))&&(!$('p-city').value||same(p.city,$('p-city').value))&&occOk(p,$('p-occ').value));
 function roll(){clearInterval(spin);const a=pool(),put=p=>$('dish').innerHTML=`${icon(p.cuisine)}${esc(p.name)}<small>${[p.cuisine,p.city].filter(Boolean).map(esc).join(', ')}</small>${p.price?`<div>${priceTag(p,1)}</div>`:''}`;$('proll').disabled=a.length<2;
  if(!a.length){picked=null;$('pwent').hidden=true;$('dish').innerHTML=$('p-new').checked?'Nothing here yet<small>Try another city</small>':'Nothing here yet<small>Mark places “Go again: Yes” or try another city</small>';return}
- const o=a.length>1?a.filter(p=>p.id!==picked):a;const w=o[Math.floor(Math.random()*o.length)];picked=w.id;$('pwent').hidden=!ready()||w.status==='visited';
- if(a.length<2||matchMedia('(prefers-reduced-motion:reduce)').matches)return put(w);let n=0;spin=setInterval(()=>{if(++n>9){clearInterval(spin);put(w)}else put(a[Math.floor(Math.random()*a.length)])},80)}
+ const o=a.length>1?a.filter(p=>p.id!==picked):a;const w=o[Math.floor(Math.random()*o.length)];picked=w.id;$('pwent').hidden=!ready()||w.status==='visited';$('pwent').disabled=false;
+ if(a.length<2||matchMedia('(prefers-reduced-motion:reduce)').matches)return put(w);let n=0;$('pwent').disabled=true;spin=setInterval(()=>{if(++n>9){clearInterval(spin);put(w);$('pwent').disabled=false}else put(a[Math.floor(Math.random()*a.length)])},80)}
 $('pickBtn').onclick=()=>{$('p-city').innerHTML=opts(uniq('city'),'Any city');$('p-city').value=flt.city;$('p-occ').innerHTML=opts(OCC.filter(x=>!x.includes('/')),'Any occasion');$('p-occ').value=flt.occ;picked=null;$('pick').showModal();roll()};
 for(const i of['p-new','p-again','p-city','p-occ'])$(i).onchange=roll;
 $('proll').onclick=roll;$('pwent').onclick=()=>{$('pick').close();openWent(picked)};
