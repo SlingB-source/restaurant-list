@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {project: iphone, os: macos-latest, browser: webkit}
+          - {project: iphone, os: ubuntu-latest, browser: webkit}
           - {project: iphone-se, os: ubuntu-latest, browser: webkit}
           - {project: android, os: ubuntu-latest, browser: chromium}
     runs-on: ${{ matrix.os }}
